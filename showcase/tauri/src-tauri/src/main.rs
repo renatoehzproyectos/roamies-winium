@@ -152,6 +152,9 @@ fn to_overlays(app: &AppHandle, msg: &Value) {
 }
 
 fn to_panel(app: &AppHandle, msg: &Value) {
+    if let Some(w) = app.get_webview_window("lienzo") {
+        let _ = w.eval(format!("window.__lienzo&&__lienzo({msg})"));
+    }
     if let Some(w) = app.get_webview_window("burbuja") {
         let _ = w.eval(format!("window.__burbuja&&__burbuja({msg})"));
     }
@@ -418,6 +421,30 @@ fn to_sidekick_buddy(app: &AppHandle, msg: &Value) {
 
 #[tauri::command]
 fn sidecar_send(app: AppHandle, msg: Value) {
+    if msg.get("type").and_then(Value::as_str) == Some("zonas") {
+        if let Some(w) = app.get_webview_window("lienzo") {
+            let (Ok(c), Ok(o), Ok(s)) = (app.cursor_position(), w.inner_position(), w.scale_factor()) else { return };
+            let (x, y) = ((c.x - o.x as f64) / s, (c.y - o.y as f64) / s);
+            let dentro = msg.get("rects").and_then(Value::as_array).is_some_and(|l| l.iter().any(|r| {
+                let n = |i: usize| r.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+                x >= n(0) && y >= n(1) && x <= n(0) + n(2) && y <= n(1) + n(3)
+            }));
+            let _ = w.set_ignore_cursor_events(!dentro);
+        }
+        return;
+    }
+    if msg.get("type").and_then(Value::as_str) == Some("burbuja_pos") {
+        let n = |k: &str| msg.get(k).and_then(Value::as_f64);
+        if let (Some(w), Some(x), Some(y)) = (app.get_webview_window("burbuja"), n("x"), n("y")) {
+            let _ = w.set_position(tauri::LogicalPosition::new(x, y));
+        }
+        return;
+    }
+    if msg.get("type").and_then(Value::as_str) == Some("lienzo") {
+        let (a, on) = (app.clone(), msg.get("on").and_then(Value::as_bool) == Some(true));
+        std::thread::spawn(move || show_canvas(&a, on));
+        return;
+    }
     if msg.get("type").and_then(Value::as_str) == Some("burbuja") {
         let (a, on) = (app.clone(), msg.get("on").and_then(Value::as_bool) == Some(true));
         // En Windows, crear una ventana dentro de un comando síncrono la deja en blanco: va en otro hilo.
@@ -428,6 +455,29 @@ fn sidecar_send(app: AppHandle, msg: Value) {
         return;
     }
     to_sidecar(&app, &msg);
+}
+
+/// Los diagramas sobre el escritorio: ventana transparente a pantalla completa.
+fn show_canvas(app: &AppHandle, on: bool) {
+    if let Some(w) = app.get_webview_window("lienzo") {
+        if !on { let _ = w.close(); }
+        return;
+    }
+    if !on { return; }
+    let built = WebviewWindowBuilder::new(app, "lienzo", WebviewUrl::App("panel/lienzo.html".into()))
+        .decorations(false).transparent(true).shadow(false).always_on_top(true).skip_taskbar(true).visible(false).build();
+    let Ok(w) = built else { return };
+    if let Ok(Some(m)) = app.primary_monitor() {
+        let wa = m.work_area();
+        let _ = w.set_position(wa.position);
+        let _ = w.set_size(wa.size);
+    }
+    let _ = w.show();
+    // La burbuja queda por encima de los diagramas.
+    if let Some(b) = app.get_webview_window("burbuja") {
+        let _ = b.set_always_on_top(false);
+        let _ = b.set_always_on_top(true);
+    }
 }
 
 /// La burbuja: fija arriba a la derecha de la pantalla principal.
@@ -444,7 +494,7 @@ fn show_bubble(app: &AppHandle, on: bool) {
     let w = match existing {
         Some(w) => w,
         None => match WebviewWindowBuilder::new(app, "burbuja", WebviewUrl::App("panel/burbuja.html".into()))
-            .inner_size(340.0, 420.0).transparent(true).shadow(false).resizable(false).decorations(false).always_on_top(true).skip_taskbar(true).build() {
+            .inner_size(340.0, 420.0).disable_drag_drop_handler().transparent(true).shadow(false).resizable(false).decorations(false).always_on_top(true).skip_taskbar(true).build() {
             Ok(w) => w,
             Err(e) => { eprintln!("burbuja: {e}"); return; }
         },
@@ -1107,6 +1157,10 @@ fn set_dock(app: &AppHandle, visible: bool) {
 /// The setup guide, or (mode "chat") just its get-to-know-you chat. If it's already open, it's brought forward
 /// and told which part to show.
 fn open_onboarding(app: &AppHandle, mode: Option<&str>) {
+    // Sin la guía antigua de 8 personajes: el panel de Inicio hace de bienvenida.
+    if mode != Some("chat") {
+        return;
+    }
     set_dock(app, true);
     let chat = mode == Some("chat");
     if let Some(w) = app.get_webview_window(ONBOARDING_LABEL) {

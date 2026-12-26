@@ -59,6 +59,7 @@ const loop = (now) => { requestAnimationFrame(loop); av?.step(Math.min(1/30, (no
 requestAnimationFrame(loop);
 addEventListener('pointermove', (e) => { pointer = [e.clientX, e.clientY]; });
 $('mover').onmousedown = (e) => { if (e.button === 0 && !e.target.closest('button')) invoke('drag_window'); };
+$('d').onclick = () => invoke('sidecar_send', { msg: { type: 'lienzo', on: true } });
 $('x').onclick = () => invoke('sidecar_send', { msg: { type: 'burbuja', on: false } });
 const say = (text) => { $('r').hidden = !text; $('r').textContent = text; };
 $('t').onkeydown = (e) => { const v = $('t').value.trim(); if (e.key !== 'Enter' || !v) return; say('Pensando…'); if (av) av.pose = 'think'; invoke('sidecar_send', { msg: { type: 'panel_ask', id: ++id, text: v } }); $('t').value = ''; };
@@ -67,4 +68,34 @@ window.__burbuja = (m) => {
   if (typeof text !== 'string' || !text) return;
   say(text); if (av) { av.pose = null; if (m.kind === 'say') av.act('wave'); }
 };
+})();
+
+(() => {
+  const $ = (i) => document.getElementById(i), inv = window.__TAURI__?.core?.invoke ?? (async () => {}), t = $('t'), r = $('r');
+  const leer = () => JSON.parse(localStorage.getItem('historial') || '[]');
+  const anotar = (s) => localStorage.setItem('historial', JSON.stringify([...leer(), s].slice(-60)));
+  const enter = t.onkeydown;
+  t.onkeydown = (e) => {
+    const v = t.value.trim();
+    if (e.key !== 'Enter' || !v) return;
+    anotar('Tú: ' + v);
+    if (/^(dibuja|diagrama|esquema)\b/i.test(v)) { localStorage.setItem('tema', v.replace(/^\S+\s*/, '') || v); inv('sidecar_send', { msg: { type: 'lienzo', on: true } }); t.value = ''; return; }
+    enter(e);
+  };
+  const recibir = window.__burbuja;
+  window.__burbuja = (m) => { recibir(m); if (m.kind === 'say' && m.text) anotar('Jarvis: ' + m.text); };
+  document.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => { t.value = b.dataset.q; t.focus(); if (b.dataset.q.endsWith('.')) t.onkeydown({ key: 'Enter' }); }; });
+  $('h').onclick = () => { r.hidden = false; r.textContent = leer().join('\n\n') || 'Sin conversaciones todavía.'; r.scrollTop = r.scrollHeight; };
+  $('min').onclick = () => document.body.classList.toggle('min');
+  addEventListener('dragover', (e) => e.preventDefault());
+  addEventListener('drop', async (e) => {
+    e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return;
+    r.hidden = false;
+    if (!/\.(txt|md|csv|json|js|py|html|log)$/i.test(f.name)) { r.textContent = 'Por ahora solo acepto archivos de texto.'; return; }
+    t.value = `Sobre ${f.name}: ${(await f.text()).slice(0, 1500).replace(/\s+/g, ' ')}`; t.focus();
+  });
+  const pos = JSON.parse(localStorage.getItem('pos') || 'null');
+  if (pos) inv('sidecar_send', { msg: { type: 'burbuja_pos', ...pos } });
+  let antes = '';
+  setTimeout(() => setInterval(() => { const p = JSON.stringify({ x: screenX, y: screenY }); if (p !== antes) { antes = p; localStorage.setItem('pos', p); } }, 1000), 3000);
 })();

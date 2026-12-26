@@ -1,11 +1,13 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><title>Jarvis</title>
 <style>html,body{margin:0;height:100%;background:transparent;color:#e8fffa;font:14px 'Segoe UI',system-ui;overflow:hidden}
 body{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 10px;box-sizing:border-box}
+nav{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}nav button{border:0;border-radius:9px;padding:5px 9px;background:#112426;color:#e8fffa;font-size:12px;cursor:pointer}body.min input,body.min #r,body.min nav button:not(#min){display:none}
 #mover{position:relative;cursor:grab;user-select:none}#av{width:180px;height:150px;display:block}
+#d{position:absolute;top:0;left:-40px;width:26px;height:26px;border-radius:13px;border:0;background:#112426;color:#78ffe2;cursor:pointer}
 #x{position:absolute;top:0;right:-40px;width:26px;height:26px;border-radius:13px;border:0;background:#112426;color:#e8fffa;cursor:pointer}
 input,#r{box-sizing:border-box;width:100%;background:#0a1919;border:1px solid #2b5552;border-radius:14px;padding:10px 14px;color:inherit}
 input:focus{outline:0;border-color:#78ffe2}#r{min-height:0;overflow:auto;white-space:pre-wrap;line-height:1.45}</style>
-<div id="mover" title="Arrastra para mover"><canvas id="av"></canvas><button id="x" aria-label="Cerrar">×</button></div>
-<input id="t" maxlength="2000" placeholder="Pregúntale a Jarvis…" aria-label="Tu mensaje"><div id="r" role="status" hidden></div>
+<div id="mover" title="Arrastra para mover"><canvas id="av"></canvas><button id="d" aria-label="Diagramas" title="Diagramas en el escritorio">◇</button><button id="x" aria-label="Cerrar">×</button></div>
+<nav><button data-q="Resume esto: ">Resumir</button><button data-q="Traduce al español: ">Traducir</button><button data-q="Mira mi pantalla y explícamela.">Mi pantalla</button><button id="h">Historial</button><button id="min">–</button></nav><input id="t" maxlength="2000" placeholder="Pregúntale a Jarvis…" aria-label="Tu mensaje"><div id="r" role="status" hidden></div>
 <script src="../roamies/core.js"></script><script src="../roamies/glass.js"></script><script src="../roamies/jarvis.js"></script>
 <script src="../roamies/people.js"></script><script src="../roamies/10-dither.js"></script><script src="burbuja.js"></script></html>

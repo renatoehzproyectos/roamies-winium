@@ -40,7 +40,7 @@
     const log = (state.failLog ?? []).join('\n');
     root.replaceChildren(
       el('header', {}, el('h1', { textContent: 'Jarvis' }), el('span', { role: 'status', textContent: aviso }), el('label', {}, el('input', { type: 'checkbox', role: 'switch', checked: floating, onchange: (e) => { floating = e.target.checked; send({ type: 'burbuja', on: floating }); if (floating) invoke('panel_hide'); } }), ' Jarvis flotante'),
-        el('button', { textContent: 'Interfaz', onclick: () => { lienzo.hidden = false; } }), el('button', { textContent: 'Cerrar', onclick: () => invoke('panel_hide') }), el('button', { textContent: 'Lo demás', onclick: () => { root.hidden = true; } })),
+        el('button', { textContent: 'Exportar', onclick: () => send({ type: 'panel_exportar' }) }), el('button', { textContent: 'Importar', onclick: () => send({ type: 'panel_importar' }) }), el('button', { textContent: 'Interfaz', onclick: () => { send({ type: 'lienzo', on: true }); invoke('panel_hide'); } }), el('button', { textContent: 'Cerrar', onclick: () => invoke('panel_hide') }), el('button', { textContent: 'Lo demás', onclick: () => { root.hidden = true; } })),
       el('section', {}, el('h2', { textContent: 'Inteligencias (arrastra: de mejor a peor)' }), el('button', { textContent: 'Verificar claves guardadas', onclick: () => { aviso = 'Verificando…'; draw(); send({ type: 'panel_verificar' }); } }), ...rows),
       el('section', {}, el('h2', { textContent: `Voz de Jarvis (Fish Audio) · ${state.fishKey ? 'conectada' : 'sin clave'}` }),
         el('div', { className: 'f' }, el('span', { textContent: 'Clave' }), ...keyRow('Clave de Fish Audio', (key) => send({ type: 'panel_fishkey', key })), link('https://fish.audio/app/api-keys'))),

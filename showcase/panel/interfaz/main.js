@@ -1,4 +1,5 @@
 // Page wiring: canvas and render loop, keys, mouse, test hook.
+import { openBox } from './levels.js';
 
 import { hands, startTracking, setStageSize, setTestHands, detectStats, camInfo, setFlipInput } from './tracking.js';
 import { view, prefetchStats, current, setHooks, showDemo, HOW, HOW_CHILDREN, clearLevels, requestRoot, beginRoot, endWait,
@@ -361,3 +362,27 @@ Promise.resolve('mouse').then((s) => {
 
 // Órdenes de Roamies (la interfaz se maneja con el ratón).
 addEventListener('message', (e) => { const m = e.data; if (m?.tema) submitTopic(m.tema); if (m?.orden === 'limpiar') clearLevels(); if (m?.orden === 'atras') goBack(); });
+
+// Equivalentes de ratón para los gestos de dos manos.
+import { currentDiagram as diagramaActual } from './levels.js';
+stageEl.addEventListener('dblclick', (e) => {          // abrir un panel (antes: separar con dos manos)
+  const x = stageX(e.clientX), y = e.clientY - stageTop;
+  const b = !music.on && diagramaActual()?.boxes.find((p) => Math.abs(x - p.x * W) <= p.w / 2 && Math.abs(y - p.y * H) <= p.h / 2);
+  if (b) openBox(b, { x: b.x * W - b.w / 2, y: b.y * H - b.h / 2, w: b.w, h: b.h });
+});
+stageEl.addEventListener('contextmenu', (e) => { e.preventDefault(); goBack(); });
+stageEl.addEventListener('auxclick', (e) => { if (e.button === 1) goForward(); });
+addEventListener('mousemove', () => { if (music.on) mouse.visible = true; });   // pasar el ratón toca las cuerdas
+addEventListener('message', (e) => { if (e.data?.orden === 'arpa') { toggleMusic(); if (music.on) dropPreset(); } });
+if (location.hash === '#escritorio') document.head.append(Object.assign(document.createElement('style'), { textContent: 'html,body,#stage,#glassUnder{background:transparent!important}' }));
+
+addEventListener('message', (e) => {
+  if (e.data?.orden !== 'imagen') return;
+  const d = diagramaActual(); if (!d) return;
+  const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d');
+  g.fillStyle = '#0a1919'; g.fillRect(0, 0, W, H); g.font = '18px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const por = new Map(d.boxes.map((b) => [b.id, b])); g.strokeStyle = '#78ffe2';
+  for (const l of d.links ?? []) { const a = por.get(l.from), b = por.get(l.to); if (a && b) { g.beginPath(); g.moveTo(a.x * W, a.y * H); g.lineTo(b.x * W, b.y * H); g.stroke(); } }
+  for (const b of d.boxes) { g.fillStyle = '#112426'; g.fillRect(b.x * W - b.w / 2, b.y * H - b.h / 2, b.w, b.h); g.fillStyle = '#e8fffa'; g.fillText(b.label, b.x * W, b.y * H); }
+  Object.assign(document.createElement('a'), { href: c.toDataURL(), download: 'diagrama.png' }).click();
+});

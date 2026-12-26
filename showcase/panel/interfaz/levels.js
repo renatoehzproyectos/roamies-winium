@@ -117,6 +117,7 @@ export async function requestRoot(topic) {
 
 /** Asks the server for every box's sub-diagram in the background (one level down only). */
 function prefetchChildren(level) {
+  return; // con clave API, solo se pide el nivel que abres
   if (level.demo) return;
   if (!prefetchStats.calls) prefetchStats.startedAt = performance.now();
   for (const b of level.diagram.boxes) {

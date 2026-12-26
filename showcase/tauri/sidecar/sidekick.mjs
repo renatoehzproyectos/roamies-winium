@@ -3091,9 +3091,15 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   else if (m.type === 'panel_diagrama') {
     const tema = String(m.body?.topic ?? '').slice(0, 300), ruta = (Array.isArray(m.body?.path) ? m.body.path : []).join(' > ').slice(0, 300);
     const reply = (res) => send({ type: 'panel', msg: { kind: 'diagrama', id: m.id, res } });
-    sideRoute().then((r) => oneShot({ ...r, system: 'Devuelve SOLO un objeto JSON {"title": string, "boxes": [{"id":"b1","label":string}], "links":[{"from":"b1","to":"b2"}]}. Entre 4 y 7 cajas, etiquetas de 1 a 3 palabras, en español.', text: ruta ? `Detalla "${ruta}" dentro de "${tema}"` : `Tema: ${tema}` }))
-      .then(({ text }) => reply({ diagram: JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) }))
-      .catch((e) => reply({ error: e.message }));
+    const pide = () => sideRoute().then((r) => oneShot({ ...r, system: 'Devuelve SOLO un objeto JSON {"title": string, "boxes": [{"id":"b1","label":string}], "links":[{"from":"b1","to":"b2"}]}. Entre 4 y 7 cajas, etiquetas de 1 a 3 palabras, en español.', text: ruta ? `Detalla "${ruta}" dentro de "${tema}"` : `Tema: ${tema}` }))
+      .then(({ text }) => {
+        const d = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+        const ids = new Set((d.boxes ?? []).map((b) => b.id));
+        if (typeof d.title !== 'string' || ids.size < 2 || !d.boxes.every((b) => typeof b.label === 'string')) throw new Error('La IA devolvió un diagrama mal formado');
+        d.links = (Array.isArray(d.links) ? d.links : []).filter((l) => ids.has(l.from) && ids.has(l.to));
+        return d;
+      });
+    pide().catch(pide).then((diagram) => reply({ diagram }), (e) => reply({ error: e.message }));
   }
   else if (m.type === 'panel_verificar') {
     (async () => {
@@ -3105,6 +3111,15 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       }
       panelNote(out.join(' · ') || 'No hay claves guardadas.');
     })();
+  }
+  else if (m.type === 'panel_exportar' || m.type === 'panel_importar') {
+    import('node:fs/promises').then(async (fs) => {
+      const file = `${(await import('node:os')).homedir()}/Downloads/roamies-ajustes.json`;
+      if (m.type === 'panel_exportar') { await fs.writeFile(file, JSON.stringify({ order: config.order ?? [] })); return panelNote('Ajustes guardados en Descargas (sin claves).'); }
+      const d = JSON.parse(await fs.readFile(file, 'utf8'));
+      if (Array.isArray(d.order)) config.order = d.order.filter((p) => typeof p === 'string').slice(0, 40);
+      saveConfig(); panel(); panelNote('Ajustes importados.');
+    }).catch((e) => panelNote(`No pude: ${e.message}`, true));
   }
   else if (m.type === 'panel_order' && Array.isArray(m.order)) {
     config.order = m.order.filter((p) => typeof p === 'string').slice(0, 40);
