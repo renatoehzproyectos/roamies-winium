@@ -40,16 +40,28 @@
     const log = (state.failLog ?? []).join('\n');
     root.replaceChildren(
       el('header', {}, el('h1', { textContent: 'Jarvis' }), el('span', { role: 'status', textContent: aviso }), el('label', {}, el('input', { type: 'checkbox', role: 'switch', checked: floating, onchange: (e) => { floating = e.target.checked; send({ type: 'burbuja', on: floating }); if (floating) invoke('panel_hide'); } }), ' Jarvis flotante'),
-        el('button', { textContent: 'Lo demás', onclick: () => { root.hidden = true; } })),
-      el('section', {}, el('h2', { textContent: 'Inteligencias (arrastra: de mejor a peor)' }), ...rows),
+        el('button', { textContent: 'Interfaz', onclick: () => { lienzo.hidden = false; } }), el('button', { textContent: 'Cerrar', onclick: () => invoke('panel_hide') }), el('button', { textContent: 'Lo demás', onclick: () => { root.hidden = true; } })),
+      el('section', {}, el('h2', { textContent: 'Inteligencias (arrastra: de mejor a peor)' }), el('button', { textContent: 'Verificar claves guardadas', onclick: () => { aviso = 'Verificando…'; draw(); send({ type: 'panel_verificar' }); } }), ...rows),
       el('section', {}, el('h2', { textContent: `Voz de Jarvis (Fish Audio) · ${state.fishKey ? 'conectada' : 'sin clave'}` }),
         el('div', { className: 'f' }, el('span', { textContent: 'Clave' }), ...keyRow('Clave de Fish Audio', (key) => send({ type: 'panel_fishkey', key })), link('https://fish.audio/app/api-keys'))),
       el('section', {}, el('h2', { textContent: 'Registro de fallos' }), el('pre', { textContent: log || 'Sin fallos.' }),
         el('button', { textContent: 'Copiar', onclick: () => navigator.clipboard.writeText(log) })));
   }
   window.__burbujaOff = () => { floating = false; if (state) draw(); };
+  const marco = el('iframe', { src: 'interfaz/index.html', title: 'Interfaz' });
+  const tema = el('input', { placeholder: 'Escribe un tema y pulsa Enter', onkeydown: (e) => { if (e.key === 'Enter' && tema.value.trim()) { marco.contentWindow.postMessage({ tema: tema.value.trim() }, '*'); tema.value = ''; } } });
+  const orden = (o) => () => marco.contentWindow.postMessage({ orden: o }, '*');
+  const barra = el('div', {}, tema, el('button', { textContent: 'Atrás', onclick: orden('atras') }), el('button', { textContent: 'Limpiar', onclick: orden('limpiar') }), el('button', { textContent: 'Volver', onclick: () => { lienzo.hidden = true; } }));
+  const lienzo = el('div', { hidden: true }, marco, barra);
+  lienzo.style.cssText = 'position:fixed;inset:0;z-index:55;background:#000';
+  marco.style.cssText = 'width:100%;height:100%;border:0';
+  barra.style.cssText = 'position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:8px';
+  tema.style.cssText = 'width:360px;padding:10px;border-radius:10px;border:1px solid #2b5552;background:#0a1919;color:#e8fffa';
+  document.body.append(lienzo);
+  addEventListener('message', (e) => { if (e.source === marco.contentWindow && e.data?.diagrama) send({ type: 'panel_diagrama', id: e.data.id, body: e.data.diagrama }); });
   const prev = window.__panel;
   window.__panel = (m) => {
+    if (m.kind === 'diagrama') { marco.contentWindow.postMessage({ id: m.id, res: m.res }, '*'); return; }
     prev?.(m);
     if (m.kind === 'note' && m.text) { aviso = m.text; if (state) draw(); }
     if (m.kind === 'state') { state = m.state; if (!root.contains(document.activeElement) || document.activeElement.tagName === 'BUTTON') draw(); }

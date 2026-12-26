@@ -3088,6 +3088,24 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   else if (m.type === 'panel_open') { panelOpen = true; panelAt = Date.now(); logLine('panel_open', {}); if (VOICE_OK) send({ type: 'voice_mics' }); Promise.all([refreshAuth(), signedIn.get('local') && syncLocal(), tts().local && speech.checkLocal()]).catch(() => {}).finally(() => { panel(); refreshCatalogs(); }); }
   else if (m.type === 'diagnostics') { shellInfo?.(m); shellInfo = null; }
   else if (m.type === 'panel_closed') { panelOpen = false; logLine('panel_closed', { why: String(m.why ?? ''), ms: Date.now() - panelAt }); }
+  else if (m.type === 'panel_diagrama') {
+    const tema = String(m.body?.topic ?? '').slice(0, 300), ruta = (Array.isArray(m.body?.path) ? m.body.path : []).join(' > ').slice(0, 300);
+    const reply = (res) => send({ type: 'panel', msg: { kind: 'diagrama', id: m.id, res } });
+    sideRoute().then((r) => oneShot({ ...r, system: 'Devuelve SOLO un objeto JSON {"title": string, "boxes": [{"id":"b1","label":string}], "links":[{"from":"b1","to":"b2"}]}. Entre 4 y 7 cajas, etiquetas de 1 a 3 palabras, en español.', text: ruta ? `Detalla "${ruta}" dentro de "${tema}"` : `Tema: ${tema}` }))
+      .then(({ text }) => reply({ diagram: JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) }))
+      .catch((e) => reply({ error: e.message }));
+  }
+  else if (m.type === 'panel_verificar') {
+    (async () => {
+      const out = [];
+      for (const p of MENU_PROVIDERS) {
+        const c = await auth.getCredentials(p).catch(() => null);
+        if (!c?.accessToken || c.refreshToken) continue;
+        out.push(`${PROVIDER_LABELS[p] ?? p}: ${await verificarClave(p, c.accessToken, c.baseUrl).then((r) => r.replace(' y guardada', '').replace('Clave guardada, pero', 'Válida, pero'), (e) => e.message.replace(/ (No se guardó|La clave no se guardó)[^.]*\./, ''))}`);
+      }
+      panelNote(out.join(' · ') || 'No hay claves guardadas.');
+    })();
+  }
   else if (m.type === 'panel_order' && Array.isArray(m.order)) {
     config.order = m.order.filter((p) => typeof p === 'string').slice(0, 40);
     const first = config.order.find((p) => signedIn.get(p) && runnable(p).length);

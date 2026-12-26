@@ -976,7 +976,8 @@ fn show_panel(app: &AppHandle, rect: Option<tauri::Rect>, toggle: bool) {
                     over_fullscreen(&w);
                     let app2 = app.clone();
                     w.on_window_event(move |e| {
-                        if let tauri::WindowEvent::Focused(false) = e {
+                        // El panel se queda en pantalla; se cierra con su botón.
+                            if matches!(e, tauri::WindowEvent::Focused(false)) && false {
                             #[cfg(target_os = "linux")]
                             if linux::panel_dropdown_open(&app2) {
                                 return;
