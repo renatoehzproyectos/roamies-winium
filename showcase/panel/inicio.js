@@ -21,7 +21,7 @@
   const root = el('div', { id: 'ini' }), back = el('button', { textContent: 'Inicio', onclick: () => { root.hidden = false; } });
   back.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:40';
   document.head.append(css); document.body.append(back, root);
-  let state, drag, floating = false;
+  let aviso = '', state, drag, floating = false;
   const keyRow = (ph, save, kinds) => {
     const input = el('input', { type: 'password', placeholder: ph });
     const sel = kinds ? el('select', {}, ...kinds.map((k) => el('option', { value: k.id, textContent: k.label }))) : '';
@@ -39,7 +39,7 @@
       ...keyRow('Clave API', (key, kind) => send({ type: 'panel_key', provider: p.id, key, kind: kind || p.id }), p.kinds), LINKS[p.id] ? link(LINKS[p.id]) : ''));
     const log = (state.failLog ?? []).join('\n');
     root.replaceChildren(
-      el('header', {}, el('h1', { textContent: 'Jarvis' }), el('label', {}, el('input', { type: 'checkbox', role: 'switch', checked: floating, onchange: (e) => { floating = e.target.checked; send({ type: 'burbuja', on: floating }); if (floating) invoke('panel_hide'); } }), ' Jarvis flotante'),
+      el('header', {}, el('h1', { textContent: 'Jarvis' }), el('span', { role: 'status', textContent: aviso }), el('label', {}, el('input', { type: 'checkbox', role: 'switch', checked: floating, onchange: (e) => { floating = e.target.checked; send({ type: 'burbuja', on: floating }); if (floating) invoke('panel_hide'); } }), ' Jarvis flotante'),
         el('button', { textContent: 'Lo demás', onclick: () => { root.hidden = true; } })),
       el('section', {}, el('h2', { textContent: 'Inteligencias (arrastra: de mejor a peor)' }), ...rows),
       el('section', {}, el('h2', { textContent: `Voz de Jarvis (Fish Audio) · ${state.fishKey ? 'conectada' : 'sin clave'}` }),
@@ -51,6 +51,7 @@
   const prev = window.__panel;
   window.__panel = (m) => {
     prev?.(m);
+    if (m.kind === 'note' && m.text) { aviso = m.text; if (state) draw(); }
     if (m.kind === 'state') { state = m.state; if (!root.contains(document.activeElement) || document.activeElement.tagName === 'BUTTON') draw(); }
 
   };
