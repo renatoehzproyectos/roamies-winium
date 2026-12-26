@@ -707,6 +707,13 @@ const { tools, hands, whereNow, frontNow: frontData, frontBounds, ink, nextTurn 
     return c?.accessToken ? { apiKey: c.accessToken, baseUrl: c.baseUrl } : null;
   },
 });
+tools.push({
+  name: 'diagrama',
+  description: 'Show an interactive diagram on the user desktop. Use it whenever they ask for a diagram, map of a process or visual scheme ("hazme un diagrama de..."). The user can double-click any bubble to expand it into a deeper diagram. Do not also draw it another way.',
+  parameters: z.object({ tema: z.string().min(1).max(200).describe('Topic of the diagram, in the user language') }),
+  execute: async ({ tema }) => { send({ type: 'lienzo', tema }); return 'The diagram is opening on the desktop. Say so in one short sentence.'; },
+});
+
 // The app's own manual, read when they ask about Roamies rather than sent with every request.
 tools.push({
   name: 'about_roamies',

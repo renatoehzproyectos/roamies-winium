@@ -442,7 +442,7 @@ fn sidecar_send(app: AppHandle, msg: Value) {
     }
     if msg.get("type").and_then(Value::as_str) == Some("lienzo") {
         let (a, on) = (app.clone(), msg.get("on").and_then(Value::as_bool) == Some(true));
-        std::thread::spawn(move || show_canvas(&a, on));
+        std::thread::spawn(move || show_canvas(&a, on, Value::Null));
         return;
     }
     if msg.get("type").and_then(Value::as_str) == Some("burbuja") {
@@ -458,14 +458,20 @@ fn sidecar_send(app: AppHandle, msg: Value) {
 }
 
 /// Los diagramas sobre el escritorio: ventana transparente a pantalla completa.
-fn show_canvas(app: &AppHandle, on: bool) {
+fn show_canvas(app: &AppHandle, on: bool, tema: Value) {
     if let Some(w) = app.get_webview_window("lienzo") {
-        if !on { let _ = w.close(); }
+        if !on {
+            let _ = w.close();
+        } else if tema.is_string() {
+            let _ = w.eval(format!("window.__lienzo&&__lienzo({})", json!({ "kind": "tema", "tema": tema })));
+        }
         return;
     }
     if !on { return; }
     let built = WebviewWindowBuilder::new(app, "lienzo", WebviewUrl::App("panel/lienzo.html".into()))
-        .decorations(false).transparent(true).shadow(false).always_on_top(true).skip_taskbar(true).visible(false).build();
+        .decorations(false).transparent(true).shadow(false).always_on_top(true).skip_taskbar(true).visible(false)
+        .initialization_script(format!("window.__tema={tema};"))
+        .build();
     let Ok(w) = built else { return };
     if let Ok(Some(m)) = app.primary_monitor() {
         let wa = m.work_area();
@@ -2180,6 +2186,11 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
             if let Some(items) = msg.get("items").and_then(Value::as_array) {
                 set_menu(app, items);
             }
+        }
+        Some("lienzo") => {
+            let a = app.clone();
+            let tema = msg.get("tema").cloned().unwrap_or(Value::Null);
+            std::thread::spawn(move || show_canvas(&a, true, tema));
         }
         Some("ui") => {
             if let Some(m) = msg.get("msg") {
