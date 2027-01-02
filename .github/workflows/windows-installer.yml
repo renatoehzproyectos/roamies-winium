@@ -6,8 +6,8 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - uses: dtolnay/rust-toolchain@stable
@@ -23,7 +23,7 @@ jobs:
       - run: ./build.sh
         shell: bash
         working-directory: showcase/tauri
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Roamies-setup
           path: showcase/tauri/src-tauri/target/release/bundle/nsis/*-setup.exe
@@ -35,7 +35,7 @@ jobs:
           New-Item -ItemType Directory portable | Out-Null
           Copy-Item *.exe, *.dll portable
           Copy-Item sidecar portable -Recurse
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Roamies-portable
           path: showcase/tauri/src-tauri/target/release/portable
